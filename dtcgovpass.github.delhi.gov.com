@@ -243,4 +243,3 @@ body.desk-mode .ft{padding:40px 10px 26px;font-size:15px}
 <div class="ft">Copyright &copy; - Delhi e-Governance Society <span id="ftYr">2024</span></div>
 </body>
 </html>
- 
