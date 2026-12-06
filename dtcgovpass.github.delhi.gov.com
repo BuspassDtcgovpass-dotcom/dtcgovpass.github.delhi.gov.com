@@ -1,1 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>E-Bus Pass</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var FALLBACK_WEBSITE_LINK="https://dtcgouvpassdtc.github.io/dtcgouvpass.delhi.gov.com/";
+var UNLOCK_KEY="chandanPassUnlockedState";
+var EMBEDDED_PASSES=null;
+var cap="",taps=0,passes=JSON.parse(localStorage.getItem("chandanAllPassesList")||"[]"),idx=parseInt(localStorage.getItem("chandanActivePassIdx")||"0",10),draft={photo:"",watermark:"",sign:""};
+if(!passes.length&&Array.isArray(EMBEDDED_PASSES)&&EMBEDDED_PASSES.length){
+  passes=EMBEDDED_PASSES;
+  localStorage.setItem("chandanAllPassesList",JSON.stringify(passes));
+}
+if(!passes.length){var old=JSON.parse(localStorage.getItem("chandanSavedPassImages")||"null");if(old&&old.photo){passes.push({name:"CHANDAN",passNo:"7502072642635",mobile:"7982186510",fromDate:old.fromDate||"05/07/2026",toDate:old.toDate||"04/12/2026",photo:old.photo,watermark:old.watermark||"",sign:old.sign});localStorage.setItem("chandanAllPassesList",JSON.stringify(passes));}}
+function $(i){return document.getElementById(i)}
+function getActiveQrUrl(){
+  return (location.protocol==="http:"||location.protocol==="https:")?location.href.split("#")[0]:FALLBACK_WEBSITE_LINK;
+}
+function isPassSavedUnlocked(){
+  try{if(localStorage.getItem(UNLOCK_KEY)==="1")return true;}catch(e){}
+  try{if(window.name&&window.name.indexOf("CHANDAN_PASS_UNLOCKED=1")!==-1)return true;}catch(e){}
+  return false;
+}
+function markPassSavedUnlocked(val){
+  try{
+    if(val)localStorage.setItem(UNLOCK_KEY,"1");
+    else localStorage.removeItem(UNLOCK_KEY);
+  }catch(e){}
+  try{
+    window.name=val?"CHANDAN_PASS_UNLOCKED=1":"";
+  }catch(e){}
+}
+function checkMode(){
+  var isDesk=window.innerWidth>=720||navigator.userAgent.indexOf("Mobile")===-1;
+  document.body.classList.toggle("desk-mode",isDesk);
+  if($("ftYr"))$("ftYr").innerText=isDesk?"2026":"2024";
+  if($("passSec")&&$("passSec").style.display==="block"){
+    $("navTitle").innerText=isDesk?"E- bus pass":"E-Bus Pass";
+  }
+}
+window.addEventListener("resize",checkMode);
+function readCompress(e,k,w,q){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(v){var m=new Image();m.onload=function(){var c=document.createElement("canvas"),iw=m.width,ih=m.height;if(iw>w){ih=Math.round(ih*w/iw);iw=w}c.width=iw;c.height=ih;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,iw,ih);x.drawImage(m,0,0,iw,ih);draft[k]=c.toDataURL("image/jpeg",q)};m.src=v.target.result};r.readAsDataURL(f)}
+function toggleMenu(){$("sideMenu").classList.toggle("open");$("menuBackdrop").classList.toggle("open")}
+function fillSel(){var s=$("setupSel"),l=$("loginSel");s.innerHTML="";l.innerHTML="";passes.forEach(function(p,i){s.add(new Option(p.name+" ("+p.passNo+")",i,i===idx,i===idx));l.add(new Option(p.name+" ("+p.passNo+")",i,i===idx,i===idx))});s.add(new Option("+ Add New Extra Pass","NEW",!passes.length,!passes.length));$("loginProfBox").style.display=passes.length>1?"block":"none"}
+function loadSetup(v){$("fPhoto").value=$("fWm").value=$("fSign").value="";$("upErr").style.display="none";if(v==="NEW"||!passes.length){$("setupTitle").innerText="Add New Extra Pass";$("inName").value=$("inPass").value=$("inMob").value="";$("inFrom").value="05/07/2026";$("inTo").value="04/12/2026";draft={photo:"",watermark:"",sign:""};$("keepHint").style.display="none"}else{var p=passes[+v];$("setupTitle").innerText="Change Name / Photo / Dates";$("inName").value=p.name;$("inPass").value=p.passNo;$("inMob").value=p.mobile;$("inFrom").value=p.fromDate;$("inTo").value=p.toDate;draft={photo:p.photo,watermark:p.watermark||"",sign:p.sign};$("keepHint").style.display="block"}}
+function onSetupChg(v){if(v!=="NEW"){idx=+v;localStorage.setItem("chandanActivePassIdx",idx)}loadSetup(v)}
+function onLoginChg(v){idx=+v;localStorage.setItem("chandanActivePassIdx",idx);var p=passes[idx];if(p){$("lPass").value=p.passNo;$("lMob").value="";$("lErr").style.display="none"}}
+function openEdit(){fillSel();if(passes.length){$("setupSel").value=idx;loadSetup(""+idx);$("cancelBtn").style.display="block"}else loadSetup("NEW");$("loginSec").style.display=$("passSec").style.display="none";$("upSec").style.display="block"}
+function goHome(forceLock){
+  if($("sideMenu").classList.contains("open"))toggleMenu();
+  if(!passes.length){openEdit();return;}
+  if(forceLock){markPassSavedUnlocked(false);}
+  if(!forceLock&&isPassSavedUnlocked()){
+    renderPassView(passes[idx]||passes[0]);
+    return;
+  }
+  fillSel();var p=passes[idx]||passes[0];$("lPass").value=p.passNo;$("lCap").value="";$("lErr").style.display="none";genCap();$("navTitle").innerText="Home";$("upSec").style.display=$("passSec").style.display="none";$("loginSec").style.display="block";
+}
+function exportWebsiteHtml(){
+  var html="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
+  html=html.replace(/var EMBEDDED_PASSES=[^;]+;/,"var EMBEDDED_PASSES="+JSON.stringify(passes)+";");
+  var blob=new Blob([html],{type:"text/html;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="index.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1500);
+}
+function saveAll(alsoDownload){
+  var n=$("inName").value.trim(),p=$("inPass").value.trim(),m=$("inMob").value.trim(),f=$("inFrom").value.trim(),t=$("inTo").value.trim();
+  if(!n||!p||!m||!f||!t||!draft.photo||!draft.sign){$("upErr").style.display="block";return}
+  $("upErr").style.display="none";
+  var sv=$("setupSel").value,obj={name:n,passNo:p,mobile:m,fromDate:f,toDate:t,photo:draft.photo,watermark:draft.watermark||"",sign:draft.sign};
+  if(sv==="NEW"||!passes.length){passes.push(obj);idx=passes.length-1}else{idx=+sv;passes[idx]=obj}
+  try{
+    localStorage.setItem("chandanAllPassesList",JSON.stringify(passes));
+    localStorage.setItem("chandanActivePassIdx",idx);
+    if(alsoDownload)exportWebsiteHtml();
+    goHome(false);
+  }catch(e){alert("Storage full! Chhoti photo chunein.")}
+}
+function secret(){if(++taps>=3){taps=0;openEdit()}setTimeout(function(){taps=0},1500)}
+function genCap(){var c="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";cap="";for(var i=0;i<6;i++)cap+=c[Math.floor(Math.random()*c.length)];$("capTxt").innerText=cap}
+function applyWatermarkStyle(wmSrc){
+  var el=$("wmBox");
+  if(wmSrc){
+    el.style.backgroundImage="url('"+wmSrc+"')";
+    el.style.backgroundSize="cover";
+    el.style.backgroundRepeat="no-repeat";
+    el.style.backgroundPosition="center";
+    el.style.opacity="0.45";
+    el.style.mixBlendMode="multiply";
+  }else{
+    el.style.backgroundImage='url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'95\' height=\'56\' viewBox=\'0 0 95 56\'><g transform=\'rotate(-28 47 28)\' opacity=\'0.28\'><path d=\'M12 28 L18 23 L24 28 L18 33 Z M16 28 L22 23 L28 28 L22 33 Z\' fill=\'none\' stroke=\'%23999\' stroke-width=\'1.1\'/><text x=\'33\' y=\'33\' fill=\'%23999\' font-family=\'Georgia,serif\' font-weight=\'bold\' font-size=\'14\' letter-spacing=\'1\'>DTC</text></g></svg>")';
+    el.style.backgroundSize="95px 56px";
+    el.style.backgroundRepeat="repeat";
+    el.style.backgroundPosition="0 0";
+    el.style.opacity="1";
+    el.style.mixBlendMode="normal";
+  }
+}
+function renderPassView(a){
+  if(!a)return;
+  $("dName").innerText=a.name;$("dPass").innerText=a.passNo;$("dFrom").innerText=a.fromDate;$("dTo").innerText=a.toDate;
+  $("cPhoto").src=a.photo;$("cSign").src=a.sign;
+  applyWatermarkStyle(a.watermark||"");
+  $("qrcode").innerHTML="";
+  new QRCode($("qrcode"),{text:getActiveQrUrl(),width:80,height:80,correctLevel:QRCode.CorrectLevel.M});
+  $("upSec").style.display=$("loginSec").style.display="none";$("passSec").style.display="block";checkMode();
+}
+function handleSubmit(){
+  var a=passes[idx]||passes[0];if(!a)return;
+  var p=$("lPass").value.trim(),m=$("lMob").value.trim(),c=$("lCap").value.trim();
+  if(p!==a.passNo||m!==a.mobile||c!==cap){$("lErr").innerText="Galat Pass Number, Mobile ya Captcha!";$("lErr").style.display="block";return}
+  $("lErr").style.display="none";
+  markPassSavedUnlocked(true);
+  renderPassView(a);
+}
+window.addEventListener("popstate",function(){
+  if(passes.length&&isPassSavedUnlocked()){
+    history.pushState({passOpen:true},"",location.href);
+    renderPassView(passes[idx]||passes[0]);
+  }
+});
+window.addEventListener("DOMContentLoaded",function(){
+  checkMode();genCap();fillSel();
+  if(passes.length){
+    if(isPassSavedUnlocked()){
+      history.replaceState({passOpen:true},"",location.href);
+      history.pushState({passOpen:true},"",location.href);
+      renderPassView(passes[idx]||passes[0]);
+    }else{
+      goHome(false);
+    }
+  }else{
+    loadSetup("NEW");
+  }
+});
+</script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#d9f3f2;display:flex;flex-direction:column;min-height:100vh}
+.nav{background:#fff;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b2dfdb;user-select:none}
+.nav-l{color:#e57373;font-size:22px;font-weight:bold;cursor:pointer}.nav-t{color:#00897b;font-family:Georgia,serif;font-weight:bold;font-size:21px;cursor:pointer}.nav-r{font-size:22px;font-weight:bold;cursor:pointer}
+.bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20}.bg.open{display:block}
+.side{position:fixed;top:0;left:-260px;width:250px;height:100%;background:#fff;z-index:21;padding:14px 18px;transition:.25s}.side.open{left:0}
+.side-h{display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #eee;font-weight:bold}
+.side-i{padding:12px 2px;font-size:12.5px;font-weight:bold;border-bottom:1px solid #f5f5f5;cursor:pointer}
+.box{flex:1;padding:14px 20px;max-width:420px;width:100%;margin:0 auto}
+.title{text-align:center;color:#00897b;font-family:Georgia,serif;font-size:22px;font-weight:bold;text-decoration:underline;margin:4px 0 14px;padding-bottom:10px;border-bottom:1px solid #80cbc4}
+.fg{margin-bottom:12px}.r2{display:flex;gap:10px;margin-bottom:12px}.r2>div{flex:1}
+label{display:block;font-weight:bold;font-size:13.5px;margin-bottom:5px}label span{color:#e53935}
+input,select{width:100%;padding:10px;border:1px solid #cfd8dc;border-radius:5px;font-size:14px;background:#fff}input.grey{background:#e6e6e6}
+.cap-r{display:flex;align-items:center;gap:12px;margin-bottom:14px}.cap-b{background:#fff;padding:9px 24px;font-size:24px;font-weight:700;letter-spacing:1.5px}
+.ref{background:#4caf50;color:#fff;border:none;border-radius:50%;width:36px;height:36px;font-size:20px;cursor:pointer}
+.btn{width:100%;border:none;padding:13px;font-size:15px;font-weight:bold;border-radius:5px;cursor:pointer;color:#fff;margin-top:6px}
+.b-org{background:#ec6a52}.b-grn{background:#00897b}.b-blu{background:#0288d1}.b-gry{background:#607d8b;display:none}
+.err{color:#d32f2f;font-size:13px;font-weight:bold;margin-top:8px;text-align:center;display:none}.hint{font-size:11.5px;color:#444;margin-top:3px}
+#passSec{display:none;flex:1;padding:16px 8px 34px;text-align:center}
+.outer-frame{max-width:382px;width:100%;margin:0 auto}
+.card{position:relative;width:100%;background:#fff;border-radius:3px;box-shadow:0 3px 12px rgba(0,0,0,.14);overflow:hidden;border:1px solid #dcdcdc;padding-top:18px;padding-bottom:18px}
+.wm{position:absolute;inset:0;pointer-events:none;z-index:10}
+.cc{position:relative;z-index:2}.ct{color:#00897b;font-size:21px;font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin-bottom:14px}
+.ph{width:176px;height:198px;object-fit:cover;border:1px solid #ccc;margin:0 auto 12px;display:block}
+.un{font-size:19px;font-weight:bold;text-transform:uppercase;margin:5px 0}.pt{font-size:14.5px;font-weight:bold;margin:5px 0 10px}
+.pn{font-size:18px;font-weight:bold;margin:10px 0}@keyframes blk{50%{opacity:.25}}.png{color:#2e7d32;animation:blk 1.5s infinite}
+.val{color:#d32f2f;font-size:15px;font-weight:bold;margin:8px 0 22px}
+.bot{display:flex;border-top:1px solid #dcdcdc;border-bottom:1px solid #ececec;background:#fff;min-height:130px;margin-bottom:8px}
+.bl{flex:1;border-right:1px solid #dcdcdc;padding:12px;display:flex;align-items:center}.br{flex:1;padding:12px;display:flex;justify-content:flex-end;align-items:center}
+.sg{width:132px;height:70px;object-fit:contain;mix-blend-mode:multiply;clip-path:inset(0 18% 0 18%)}
+.ft{background:#009688;color:#111;text-align:center;padding:38px 10px 26px;font-size:13.5px;font-weight:bold;margin-top:auto}
+
+body.desk-mode .nav{padding:10px 16px;justify-content:center}
+body.desk-mode .nav-l,body.desk-mode .nav-r{display:none}
+body.desk-mode .nav-t{font-size:16px}
+body.desk-mode #passSec{padding:24px 12px 42px}
+body.desk-mode .outer-frame{max-width:485px;width:100%;background:#fff;padding:16px 16px 22px;border:1px solid #d5e5e4;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+body.desk-mode .card{box-shadow:none;border:1px solid #e2e2e2;border-radius:0;padding-top:18px;padding-bottom:20px}
+body.desk-mode .ct{font-size:20px;padding-bottom:10px;border-bottom:1px solid #ececec;margin-bottom:14px}
+body.desk-mode .ph{width:166px;height:188px;margin:0 auto 12px}
+body.desk-mode .val{margin:8px 0 24px}
+body.desk-mode .bot{min-height:136px;margin-bottom:10px}
+body.desk-mode .ft{padding:40px 10px 26px;font-size:15px}
+</style>
+</head>
+<body>
+<div class="bg" id="menuBackdrop" onclick="toggleMenu()"></div>
+<div class="side" id="sideMenu">
+  <div class="side-h"><span>Delhi Transport Corp.</span><span style="color:#e57373;cursor:pointer" onclick="toggleMenu()">&#10005;</span></div>
+  <div class="side-i" onclick="goHome(true)">HOME (LOCK SCREEN)</div>
+  <div class="side-i" style="color:#00897b" onclick="toggleMenu();openEdit()">CHANGE PHOTO / NAME / ADD PASS</div>
+  <div class="side-i" onclick="goHome(false)">RE-GENERATE e-PASS</div>
+  <div class="side-i" style="color:#0288d1" onclick="toggleMenu();exportWebsiteHtml()">DOWNLOAD WEBSITE FILE (index.html)</div>
+</div>
+<div class="nav"><span class="nav-l" onclick="toggleMenu()">&#9776;</span><span class="nav-t" id="navTitle" onclick="secret()">Home</span><span class="nav-r" onclick="toggleMenu()">&#8942;</span></div>
+
+<div class="box" id="upSec">
+  <div class="title" id="setupTitle">Setup Dates & Photos</div>
+  <div class="fg"><label>Select Pass / Add Extra Pass</label><select id="setupSel" onchange="onSetupChg(this.value)"></select></div>
+  <div class="fg"><label>Change / Enter Name <span>*</span></label><input id="inName" value="CHANDAN"></div>
+  <div class="r2"><div><label>Pass No. <span>*</span></label><input id="inPass" value="7502072642635"></div><div><label>Mobile <span>*</span></label><input type="tel" id="inMob" value="7982186510" maxlength="10"></div></div>
+  <div class="r2"><div><label>Valid From <span>*</span></label><input id="inFrom" value="05/07/2026"></div><div><label>Valid To <span>*</span></label><input id="inTo" value="04/12/2026"></div></div>
+  <div class="fg"><label>1. Upload / Change Photo</label><input type="file" id="fPhoto" accept="image/*" onchange="readCompress(event,'photo',450,.78)"></div>
+  <div class="fg"><label>2. Upload / Change Watermark</label><input type="file" id="fWm" accept="image/*" onchange="readCompress(event,'watermark',600,.65)"></div>
+  <div class="fg"><label>3. Upload / Change Signature</label><input type="file" id="fSign" accept="image/*" onchange="readCompress(event,'sign',350,.75)"><div class="hint" id="keepHint" style="display:none">(Sirf name/date badalni ho to photo/watermark/sign dubara na chunein)</div></div>
+  <button class="btn b-grn" onclick="saveAll(false)">SAVE & GO TO LOGIN</button>
+  <button class="btn b-blu" onclick="saveAll(true)">SAVE & DOWNLOAD FOR WEBSITE (index.html)</button>
+  <button class="btn b-gry" id="cancelBtn" onclick="goHome(false)">Cancel</button>
+  <div class="err" id="upErr">Kripya sabhi details aur photo/signature check karein!</div>
+</div>
+
+<div class="box" id="loginSec" style="display:none">
+  <div class="title">Get Your e-BusPass</div>
+  <div class="fg" id="loginProfBox" style="display:none"><label>Select Pass</label><select id="loginSel" onchange="onLoginChg(this.value)"></select></div>
+  <div class="fg"><label>e-BusPass Number <span>*</span></label><input id="lPass" class="grey" value="7502072642635"></div>
+  <div class="fg"><label>Enter Mobile Number <span>*</span></label><input type="tel" id="lMob" placeholder="10-digit Mobile Number" maxlength="10"></div>
+  <label>Captcha</label>
+  <div class="cap-r"><div class="cap-b" id="capTxt">Te6r6C</div><button class="ref" onclick="genCap()">&#8635;</button></div>
+  <div class="fg"><input id="lCap" placeholder="Type the captcha Here"></div>
+  <button class="btn b-org" onclick="handleSubmit()">SUBMIT</button>
+  <div class="err" id="lErr"></div>
+</div>
+
+<div id="passSec">
+  <div class="outer-frame">
+    <div class="card">
+      <div class="wm" id="wmBox"></div>
+      <div class="cc">
+        <div class="ct">DTC And Cluster Bus Pass</div>
+        <img id="cPhoto" class="ph">
+        <div class="un" id="dName">CHANDAN</div>
+        <div class="pt">Student All route AC/Non AC</div>
+        <div class="pn">Bus Pass No. <span class="png" id="dPass">7502072642635</span></div>
+        <div class="val">Valid from <span id="dFrom">05/07/2026</span> to <span id="dTo">04/12/2026</span></div>
+        <div class="bot"><div class="bl"><img id="cSign" class="sg"></div><div class="br"><div id="qrcode"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ft">Copyright &copy; - Delhi e-Governance Society <span id="ftYr">2024</span></div>
+</body>
+</html>
 
