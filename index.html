@@ -1,250 +1,398 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>E-Bus Pass</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <style>
-    * { box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { margin: 0; background: #d9f3f2; display: flex; flex-direction: column; min-height: 100vh; }
-    .navbar { background: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #b2dfdb; user-select: none; }
-    .nav-left { color: #e57373; font-size: 22px; font-weight: bold; cursor: pointer; padding: 2px 6px; }
-    .nav-title { color: #00897b; font-family: 'Times New Roman', Georgia, serif; font-weight: bold; font-size: 21px; cursor: pointer; }
-    .nav-right { color: #111; font-size: 22px; font-weight: bold; cursor: pointer; padding: 2px 6px; }
-    .menu-backdrop { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.35); z-index: 998; }
-    .menu-backdrop.open { display: block; }
-    .sidebar { position: fixed; top: 0; left: -270px; width: 260px; height: 100%; background: #fff; box-shadow: 2px 0 12px rgba(0,0,0,0.22); transition: left 0.25s; z-index: 999; padding: 14px 18px; text-align: left; overflow-y: auto; }
-    .sidebar.open { left: 0; }
-    .sidebar-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid #eee; }
-    .sidebar-brand { font-family: 'Times New Roman', Georgia, serif; font-size: 16px; font-weight: bold; color: #111; }
-    .sidebar-close { color: #e57373; font-size: 20px; font-weight: bold; cursor: pointer; }
-    .sidebar-item { padding: 11px 2px; font-size: 12.5px; font-weight: bold; color: #222; border-bottom: 1px solid #f5f5f5; cursor: pointer; display: flex; justify-content: space-between; }
-    .sidebar-item.active { color: #e57373; }
-    .sidebar-sub { display: none; padding-left: 14px; background: #fafafa; }
-    .sidebar-sub.open { display: block; }
-    .sidebar-sub div { padding: 9px 4px; font-size: 12px; color: #444; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
-    .container { flex: 1; padding: 14px 20px; max-width: 400px; width: 100%; margin: 0 auto; }
-    .page-title { text-align: center; color: #00897b; font-family: 'Times New Roman', Georgia, serif; font-size: 23px; font-weight: bold; text-decoration: underline; text-underline-offset: 3px; margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid #80cbc4; }
-    .form-group { margin-bottom: 14px; }
-    .row-2 { display: flex; gap: 10px; margin-bottom: 14px; }
-    .row-2 > div { flex: 1; }
-    label { display: block; font-weight: bold; font-size: 14px; margin-bottom: 6px; color: #111; }
-    label span { color: #e53935; }
-    input[type="text"], input[type="tel"], input[type="file"] { width: 100%; padding: 11px 12px; border: 1px solid #cfd8dc; border-radius: 5px; font-size: 14.5px; background: #fff; color: #222; }
-    input.grey-box { background: #e6e6e6; color: #222; font-weight: 500; }
-    .captcha-heading { font-size: 18px; font-weight: bold; color: #111; margin: 12px 0 8px; }
-    .captcha-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-    .captcha-box { background: #fff; padding: 10px 28px; font-size: 26px; font-weight: 700; letter-spacing: 1.5px; border-radius: 2px; user-select: none; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #111; }
-    .refresh-btn { background: #4caf50; color: #fff; border: none; border-radius: 50%; width: 38px; height: 38px; font-size: 21px; font-weight: bold; cursor: pointer; }
-    .submit-btn { width: 100%; background: #ec6a52; color: #fff; border: none; padding: 14px; font-size: 15.5px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 6px; }
-    .bottom-divider { border-bottom: 1px solid #80cbc4; margin-top: 24px; }
-    .save-btn { width: 100%; background: #00897b; color: #fff; border: none; padding: 14px; font-size: 15.5px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 8px; }
-    .cancel-btn { width: 100%; background: #607d8b; color: #fff; border: none; padding: 11px; font-size: 14px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 8px; display: none; }
-    .error-msg { color: #d32f2f; font-size: 13px; font-weight: bold; margin-top: 10px; text-align: center; display: none; }
-    .hint-text { font-size: 12px; color: #444; margin-top: 4px; }
-    #passSection { display: none; flex: 1; padding: 14px 10px; text-align: center; }
-    .pass-card { position: relative; width: 100%; max-width: 350px; margin: 0 auto; background: #fff; border-radius: 3px; box-shadow: 0 3px 12px rgba(0,0,0,0.14); overflow: hidden; text-align: center; border: 1px solid #dcdcdc; padding-top: 15px; }
-    .watermark-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-repeat: no-repeat; background-size: cover; background-position: center; opacity: 0.62; mix-blend-mode: multiply; pointer-events: none; z-index: 3; }
-    .card-content { position: relative; z-index: 2; }
-    .card-top-title { color: #00897b; font-size: 20.5px; font-weight: bold; text-decoration: underline; text-underline-offset: 3px; margin-bottom: 13px; padding: 0 8px; }
-    .photo { width: 165px; height: 185px; object-fit: cover; border: 1px solid #ccc; margin: 0 auto 10px; display: block; background: #f5f5f5; }
-    .user-name { font-size: 18.5px; font-weight: bold; text-transform: uppercase; margin: 4px 0; color: #000; }
-    .pass-type { font-size: 14px; color: #111; margin: 4px 0 8px; font-weight: bold; }
-    .pass-num-row { font-size: 17.5px; font-weight: bold; margin: 8px 0; color: #000; }
-    @keyframes softBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-    .pass-num-green { color: #2e7d32; animation: softBlink 1.5s infinite ease-in-out; }
-    .validity { color: #d32f2f; font-size: 14.5px; font-weight: bold; margin: 6px 0 14px; }
-    .bottom-split-box { display: flex; border-top: 1px solid #dcdcdc; background: #fff; min-height: 112px; }
-    .split-left { flex: 1; border-right: 1px solid #dcdcdc; padding: 10px 8px 10px 10px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; }
-    .split-right { flex: 1; padding: 10px 10px 10px 8px; display: flex; justify-content: flex-end; align-items: center; }
-    .sign-img { width: 125px; height: 65px; object-fit: contain; object-position: left center; mix-blend-mode: multiply; clip-path: inset(2px 4px 2px 6px); }
-    .back-btn { margin-top: 14px; background: #00897b; color: #fff; border: none; padding: 9px 18px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-    .footer { background: #009688; color: #111; text-align: center; padding: 36px 10px 22px; font-size: 13px; font-weight: bold; margin-top: auto; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>E-Bus Pass</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+html,body{margin:0;background:#d9f3f2;color:#111;min-height:100vh;display:flex;flex-direction:column}
+.nav{background:#fff;padding:13px 16px;display:flex;justify-content:center;align-items:center;border-bottom:1px solid #b2dfdb;user-select:none}
+.ntit{color:#00897b;font-family:Georgia,serif;font-weight:bold;font-size:22px;text-align:center}
+
+.box{flex:1;padding:18px 16px;max-width:460px;width:100%;margin:0 auto}
+.tit{text-align:center;color:#00897b;font-family:Georgia,serif;font-size:24px;font-weight:bold;text-decoration:underline;margin:4px 0 16px;padding-bottom:10px;border-bottom:1px solid #80cbc4}
+.fg{margin-bottom:13px}
+.r2{display:flex;gap:10px;margin-bottom:12px}
+.r2>div{flex:1}
+label{display:block;font-weight:bold;font-size:14px;margin-bottom:5px}
+label span{color:#e53935}
+input{width:100%;padding:11px;border:1px solid #cfd8dc;border-radius:5px;font-size:14.5px;background:#fff;color:#111}
+input.grey{background:#e6e6e6}
+.cap-r{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.cap-b{background:#fff;padding:10px 24px;font-size:24px;font-weight:700;letter-spacing:2px;border:1px solid #cfd8dc;user-select:none}
+.ref{background:#4caf50;color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:21px;cursor:pointer}
+.btn{width:100%;border:none;padding:13px;font-size:15px;font-weight:bold;border-radius:5px;cursor:pointer;color:#fff;margin-top:6px}
+.b-org{background:#ec6a52}
+.b-grn{background:#00897b}
+.b-gry{background:#607d8b}
+.err{color:#d32f2f;font-size:13px;font-weight:bold;margin-top:9px;text-align:center;display:none}
+.ok{color:#2e7d32;font-size:13px;font-weight:bold;margin-top:9px;text-align:center;display:none}
+
+#passSec{display:none;flex:1;padding:12px 0 24px;text-align:center}
+.outer-frame{max-width:100%;width:100%;margin:0 auto;background:transparent;padding:0;border:none;box-shadow:none}
+.card{position:relative;width:100%;background:#fff;border-radius:0;box-shadow:0 2px 10px rgba(0,0,0,.12);overflow:hidden;border-top:1px solid #dcdcdc;border-bottom:1px solid #dcdcdc;padding-top:18px}
+.wm{position:absolute;inset:0;pointer-events:none;z-index:10}
+.cc{position:relative;z-index:2}
+.ct{color:#00897b;font-size:24px;font-weight:bold;text-decoration:underline;text-underline-offset:4px;margin-bottom:14px}
+.ph{width:245px;height:275px;object-fit:cover;border:1px solid #ccc;margin:0 auto 12px;display:block}
+.un{font-size:21px;font-weight:bold;text-transform:uppercase;margin:5px 0}
+.pt{font-size:16.5px;font-weight:bold;margin:5px 0 9px}
+.pn{font-size:21px;font-weight:bold;margin:9px 0}
+@keyframes blk{50%{opacity:.25}}
+.png{color:#2e7d32;animation:blk 1.5s infinite}
+.val{color:#d32f2f;font-size:17px;font-weight:bold;margin:7px 0 16px}
+.bot{display:flex;border-top:1px solid #dcdcdc;background:#fff;min-height:132px}
+.bl{flex:1;border-right:1px solid #dcdcdc;padding:12px 14px;display:flex;align-items:center}
+.br{flex:1;padding:12px 14px;display:flex;justify-content:flex-end;align-items:center}
+.sg{width:142px;height:74px;object-fit:contain;mix-blend-mode:multiply;clip-path:inset(0 18% 0 18%)}
+
+.upload-panel{max-width:460px;margin:18px auto 0;padding:16px;background:#fff;border:1px solid #cfd8dc;border-radius:6px;text-align:left}
+.upload-title{font-size:16px;font-weight:bold;color:#00897b;margin-bottom:12px;text-align:center}
+.note-tip{font-size:11.5px;color:#455a64;text-align:center;margin-top:8px}
+
+.ft{background:#009688;color:#111;text-align:center;padding:34px 10px 22px;font-size:13.5px;font-weight:bold;margin-top:auto}
+
+body.desk-mode .nav{padding:12px 20px}
+body.desk-mode .nav-t{font-size:22px}
+body.desk-mode #passSec{padding:28px 20px 40px}
+body.desk-mode .outer-frame{max-width:740px;background:#fff;padding:16px;border:1px solid #d5e5e4;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+body.desk-mode .card{box-shadow:none;border:1px solid #e2e2e2;border-radius:0;padding-top:28px}
+body.desk-mode .ct{font-size:32px;padding-bottom:10px;border-bottom:1px solid #ececec;margin-bottom:20px}
+body.desk-mode .ph{width:320px;height:362px;margin:0 auto 18px}
+body.desk-mode .un{font-size:30px;margin:8px 0}
+body.desk-mode .pt{font-size:22px;margin:8px 0 14px}
+body.desk-mode .pn{font-size:27px;margin:14px 0}
+body.desk-mode .val{font-size:23px;margin:12px 0 24px}
+body.desk-mode .bot{min-height:185px}
+body.desk-mode .bl,body.desk-mode .br{padding:18px 22px}
+body.desk-mode .sg{width:225px;height:115px}
+body.desk-mode .upload-panel{max-width:740px}
+body.desk-mode .ft{padding:34px 10px 24px;font-size:16px}
+</style>
 </head>
 <body>
-  <div class="menu-backdrop" id="menuBackdrop" onclick="toggleMenu()"></div>
-  <div class="sidebar" id="sideMenu">
-    <div class="sidebar-header"><span class="sidebar-brand">Delhi Transport Corp.</span><span class="sidebar-close" onclick="toggleMenu()">&#10005;</span></div>
-    <div class="sidebar-item active" onclick="goHome()">HOME</div>
-    <div class="sidebar-item" onclick="toggleMenu()">APPLY FOR BUS PASS</div>
-    <div class="sidebar-item" onclick="toggleMenu()">FAQs</div>
-    <div class="sidebar-item" onclick="toggleSub('loginSub')"><span>LOGIN</span><span>&#9662;</span></div>
-    <div class="sidebar-sub" id="loginSub"><div onclick="toggleMenu()">Department Login</div><div onclick="toggleMenu()">Depot Login</div></div>
-    <div class="sidebar-item" onclick="toggleMenu()">PRICE CALCULATOR</div>
-    <div class="sidebar-item" onclick="goHome()">RE-GENERATE e-PASS</div>
-    <div class="sidebar-item" onclick="toggleMenu()">APPLICATION STATUS</div>
-    <div class="sidebar-item" onclick="toggleSub('downloadSub')"><span>DOWNLOAD</span><span>&#9662;</span></div>
-    <div class="sidebar-sub" id="downloadSub"><div onclick="goHome()">Download e-BusPass</div><div onclick="toggleMenu()">Download Form</div></div>
-    <div class="sidebar-item" onclick="toggleMenu()">CONTACT US</div>
-  </div>
+<div class="nav">
+  <span class="ntit" id="navTitle">E-Bus Pass</span>
+</div>
 
-  <div class="navbar">
-    <span class="nav-left" onclick="toggleMenu()">&#9776;</span>
-    <span class="nav-title" id="navHeaderText" onclick="secretSettings()">Home</span>
-    <span class="nav-right" onclick="toggleMenu()">&#8942;</span>
+<!-- LOCK SCREEN (PASS NO. + PHONE NO. + CAPTCHA) -->
+<div class="box" id="lockSec" style="display:block">
+  <div class="tit">Get Your e-BusPass</div>
+  <div class="fg">
+    <label>e-BusPass Number <span>*</span></label>
+    <input id="lPass" class="grey" value="7502072642635" readonly>
   </div>
-
-  <div class="container" id="uploadSection">
-    <div class="page-title" id="setupHeading">Setup Dates & Photos</div>
-    <div class="row-2">
-      <div><label>Valid From <span>*</span></label><input type="text" id="inputFromDate" value="05/07/2026"></div>
-      <div><label>Valid To <span>*</span></label><input type="text" id="inputToDate" value="04/12/2026"></div>
-    </div>
-    <div class="form-group"><label>1. Upload Your Photo <span id="req1">*</span></label><input type="file" accept="image/*" onchange="readCompress(event,'photo',450,0.78)"></div>
-    <div class="form-group"><label>2. Upload Watermark Image <span id="req2">*</span></label><input type="file" accept="image/*" onchange="readCompress(event,'watermark',600,0.65)"></div>
-    <div class="form-group"><label>3. Upload Signature Photo <span id="req3">*</span></label><input type="file" accept="image/*" onchange="readCompress(event,'sign',350,0.75)"><div class="hint-text" id="photoKeepHint" style="display:none;">(Sirf date badalni ho to photos dobara chunne ki zaroorat nahi)</div></div>
-    <button type="button" class="save-btn" onclick="saveAll()">SAVE & GO TO 3-STEP LOGIN</button>
-    <button type="button" class="cancel-btn" id="cancelEditBtn" onclick="cancelEdit()">Cancel</button>
-    <div class="error-msg" id="uploadError">Kripya dates aur teeno photos check karein!</div>
+  <div class="fg">
+    <label>Phone Number <span>*</span></label>
+    <input type="tel" id="lMob" maxlength="10" placeholder="Enter 10-digit Phone Number">
   </div>
-
-  <div class="container" id="loginSection" style="display:none;">
-    <div class="page-title">Get Your e-BusPass</div>
-    <div class="form-group"><label>e-BusPass Number <span>*</span></label><input type="text" id="loginPassNo" class="grey-box" value="7502072642635"></div>
-    <div class="form-group"><label>Enter Mobile Number <span>*</span></label><input type="tel" id="loginMobile" placeholder="Enter 10-digit Mobile Number" maxlength="10"></div>
-    <div class="captcha-heading">Captcha</div>
-    <div class="captcha-row"><div class="captcha-box" id="captchaText">Te6r6C</div><button type="button" class="refresh-btn" onclick="genCap()">&#8635;</button></div>
-    <div class="form-group"><label>Type the captcha Here</label><input type="text" id="loginCaptcha" placeholder="Enter Captcha"></div>
-    <button type="button" class="submit-btn" onclick="loginPass()">SUBMIT</button>
-    <div class="error-msg" id="loginError">Galat Pass Number, Mobile Number ya Captcha!</div>
-    <div class="bottom-divider"></div>
+  <label>Captcha Code <span>*</span></label>
+  <div class="cap-r">
+    <div class="cap-b" id="capBox">Ab3x9Q</div>
+    <button type="button" class="ref" onclick="makeCap()">&#8635;</button>
   </div>
+  <div class="fg">
+    <input id="lCap" placeholder="Enter Captcha Code Here">
+  </div>
+  <button type="button" class="btn b-org" onclick="unlockPass()">SUBMIT</button>
+  <div class="err" id="lErr"></div>
+</div>
 
-  <div id="passSection">
-    <div class="pass-card">
-      <div class="watermark-overlay" id="watermarkBox"></div>
-      <div class="card-content">
-        <div class="card-top-title">DTC And Cluster Bus Pass</div>
-        <img id="cardPhoto" src="" alt="Photo" class="photo">
-        <div class="user-name">CHANDAN</div>
-        <div class="pass-type">Student All route AC/Non AC</div>
-        <div class="pass-num-row">Bus Pass No. <span class="pass-num-green">7502072642635</span></div>
-        <div class="validity">Valid from <span id="displayFromDate">05/07/2026</span> to <span id="displayToDate">04/12/2026</span></div>
-        <div class="bottom-split-box">
-          <div class="split-left"><img id="cardSign" src="" alt="Signature" class="sign-img"></div>
-          <div class="split-right"><div id="qrcode"></div></div>
+<!-- UNLOCKED & SAVED PASS VIEW -->
+<div id="passSec">
+  <div class="outer-frame">
+    <div class="card" ondblclick="lockAgain()">
+      <div class="wm" id="wmBox"></div>
+      <div class="cc">
+        <div class="ct">DTC And Cluster Bus Pass</div>
+        <img id="dPh" class="ph" alt="Photo">
+        <div class="un" id="dNm">CHANDAN KUMAR</div>
+        <div class="pt">Student All route AC/Non AC</div>
+        <div class="pn">Bus Pass No. <span class="png" id="dPn">7502072642635</span></div>
+        <div class="val">Valid from <span id="dFr">07/12/2026</span> to <span id="dTo">06/05/2027</span></div>
+        <div class="bot">
+          <div class="bl"><img id="dSg" class="sg" alt="Sign"></div>
+          <div class="br"><div id="qrcode"></div></div>
         </div>
       </div>
     </div>
-    <button type="button" class="back-btn" onclick="logoutPass()">← Back</button>
   </div>
 
-  <div class="footer">Copyright &copy; - Delhi e-Governance Society 2024</div>
+  <!-- PHOTO, WATERMARK, SIGNATURE & DETAILS EDITOR -->
+  <div class="upload-panel">
+    <div class="upload-title">Upload Photo, Watermark &amp; Signature</div>
+    <div class="fg">
+      <label>Name</label>
+      <input id="eName" placeholder="Enter Name">
+    </div>
+    <div class="r2">
+      <div><label>Valid From</label><input id="eFrom" placeholder="DD/MM/YYYY"></div>
+      <div><label>Valid To</label><input id="eTo" placeholder="DD/MM/YYYY"></div>
+    </div>
+    <div class="fg">
+      <label>Upload Photo</label>
+      <input type="file" id="fPh" accept="image/*" onchange="pickImg(event,'photo',450,.78)">
+    </div>
+    <div class="fg">
+      <label>Upload Back Watermark</label>
+      <input type="file" id="fWm" accept="image/*" onchange="pickImg(event,'watermark',600,.65)">
+    </div>
+    <div class="fg">
+      <label>Upload Signature</label>
+      <input type="file" id="fSg" accept="image/*" onchange="pickImg(event,'sign',350,.75)">
+    </div>
+    <button type="button" class="btn b-grn" onclick="savePassData()">SAVE PASS</button>
+    <button type="button" class="btn b-gry" onclick="lockAgain()">LOCK SCREEN</button>
+    <div class="ok" id="saveOk">Pass save ho gaya hai!</div>
+    <div class="err" id="saveErr">Image size thoda chhota chunein.</div>
+    <div class="note-tip">Pass save aur unlocked rahega (back karne par bhi nahi hatega). Lock screen ke liye card par double-tap karein.</div>
+  </div>
+</div>
 
-  <script>
-    let curCap = "";
-    let data = JSON.parse(localStorage.getItem("chandanSavedPassImages")) || { photo: "", watermark: "", sign: "", fromDate: "05/07/2026", toDate: "04/12/2026" };
-    if (!data.fromDate) data.fromDate = "05/07/2026";
-    if (!data.toDate) data.toDate = "04/12/2026";
+<div class="ft">Copyright &copy; - Delhi e-Governance Society <span id="ftYr">2026</span></div>
 
-    function toggleMenu() { document.getElementById("sideMenu").classList.toggle("open"); document.getElementById("menuBackdrop").classList.toggle("open"); }
-    function toggleSub(id) { document.getElementById(id).classList.toggle("open"); }
-    function goHome() {
-      toggleMenu();
-      if (data.photo && data.watermark && data.sign) {
-        document.getElementById("navHeaderText").innerText = "Home";
-        document.getElementById("uploadSection").style.display = "none";
-        document.getElementById("passSection").style.display = "none";
-        document.getElementById("loginSection").style.display = "block";
+<script>
+// Yahan apna naya QR link daalein (link sirf QR ke andar rahega)
+var QR_WEBSITE_LINK = "https://dtcgouvpassdtc.github.io/dtcgouvpass.delhi.gov.com/";
+var DEFAULT_PASS_NO = "7502072642635";
+var DATA_KEY = "chandanPassCardDataV1";
+var UNLOCK_KEY = "chandanUnlockedPassV1";
+
+var cap = "";
+var passData = loadPassData();
+var imgDraft = {
+  photo: passData.photo || "",
+  watermark: passData.watermark || "",
+  sign: passData.sign || ""
+};
+
+function $(id) { return document.getElementById(id); }
+
+function loadPassData() {
+  var def = {
+    name: "CHANDAN KUMAR",
+    passNo: DEFAULT_PASS_NO,
+    fromDate: "07/12/2026",
+    toDate: "06/05/2027",
+    photo: "",
+    watermark: "",
+    sign: ""
+  };
+  try {
+    var raw = JSON.parse(localStorage.getItem(DATA_KEY) || "null");
+    if (raw && typeof raw === "object") {
+      return Object.assign(def, raw);
+    }
+  } catch (e) {}
+  return def;
+}
+
+function savePassDataToStorage() {
+  try {
+    localStorage.setItem(DATA_KEY, JSON.stringify(passData));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function checkMode() {
+  var isDesk = window.innerWidth >= 720 || navigator.userAgent.indexOf("Mobile") === -1;
+  document.body.classList.toggle("desk-mode", isDesk);
+  if ($("ftYr")) $("ftYr").innerText = isDesk ? "2026" : "2024";
+  if ($("passSec") && $("passSec").style.display === "block") {
+    $("navTitle").innerText = isDesk ? "E- bus pass" : "E-Bus Pass";
+    renderQr(isDesk ? 128 : 86);
+  }
+}
+window.addEventListener("resize", checkMode);
+
+function makeCap() {
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  var out = "";
+  for (var i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  cap = out;
+  if ($("capBox")) $("capBox").innerText = cap;
+}
+
+function applyWatermark(src) {
+  var el = $("wmBox");
+  if (!el) return;
+  if (src) {
+    el.style.backgroundImage = "url('" + src + "')";
+    el.style.backgroundSize = "cover";
+    el.style.backgroundRepeat = "no-repeat";
+    el.style.backgroundPosition = "center";
+    el.style.opacity = "0.45";
+    el.style.mixBlendMode = "multiply";
+  } else {
+    el.style.backgroundImage = 'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'95\' height=\'56\' viewBox=\'0 0 95 56\'><g transform=\'rotate(-28 47 28)\' opacity=\'0.28\'><path d=\'M12 28 L18 23 L24 28 L18 33 Z M16 28 L22 23 L28 28 L22 33 Z\' fill=\'none\' stroke=\'%23999\' stroke-width=\'1.1\'/><text x=\'33\' y=\'33\' fill=\'%23999\' font-family=\'Georgia,serif\' font-weight=\'bold\' font-size=\'14\' letter-spacing=\'1\'>DTC</text></g></svg>")';
+    el.style.backgroundSize = "95px 56px";
+    el.style.backgroundRepeat = "repeat";
+    el.style.backgroundPosition = "0 0";
+    el.style.opacity = "1";
+    el.style.mixBlendMode = "normal";
+  }
+}
+
+function renderQr(px) {
+  var box = $("qrcode");
+  if (!box) return;
+  box.innerHTML = "";
+  if (typeof QRCode === "function") {
+    try {
+      new QRCode(box, {
+        text: QR_WEBSITE_LINK,
+        width: px,
+        height: px,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } catch (e) {}
+  }
+}
+
+function paintCard() {
+  if ($("dNm")) $("dNm").innerText = passData.name || "CHANDAN KUMAR";
+  if ($("dPn")) $("dPn").innerText = passData.passNo || DEFAULT_PASS_NO;
+  if ($("dFr")) $("dFr").innerText = passData.fromDate || "07/12/2026";
+  if ($("dTo")) $("dTo").innerText = passData.toDate || "06/05/2027";
+  if ($("dPh")) $("dPh").src = passData.photo || "";
+  if ($("dSg")) $("dSg").src = passData.sign || "";
+  applyWatermark(passData.watermark || "");
+}
+
+function syncEditorInputs() {
+  if ($("eName")) $("eName").value = passData.name || "";
+  if ($("eFrom")) $("eFrom").value = passData.fromDate || "";
+  if ($("eTo")) $("eTo").value = passData.toDate || "";
+  if ($("fPh")) $("fPh").value = "";
+  if ($("fWm")) $("fWm").value = "";
+  if ($("fSg")) $("fSg").value = "";
+  imgDraft = {
+    photo: passData.photo || "",
+    watermark: passData.watermark || "",
+    sign: passData.sign || ""
+  };
+}
+
+function showPassScreen() {
+  if ($("lockSec")) $("lockSec").style.display = "none";
+  if ($("passSec")) $("passSec").style.display = "block";
+  paintCard();
+  syncEditorInputs();
+  checkMode();
+}
+
+function lockAgain() {
+  try { localStorage.removeItem(UNLOCK_KEY); } catch (e) {}
+  if ($("passSec")) $("passSec").style.display = "none";
+  if ($("lockSec")) $("lockSec").style.display = "block";
+  if ($("navTitle")) $("navTitle").innerText = "E-Bus Pass";
+  if ($("lPass")) $("lPass").value = passData.passNo || DEFAULT_PASS_NO;
+  if ($("lMob")) $("lMob").value = "";
+  if ($("lCap")) $("lCap").value = "";
+  if ($("lErr")) $("lErr").style.display = "none";
+  makeCap();
+}
+
+function unlockPass() {
+  var pn = ($("lPass") ? $("lPass").value : "").trim();
+  var mob = ($("lMob") ? $("lMob").value : "").replace(/\D/g, "");
+  var cVal = ($("lCap") ? $("lCap").value : "").trim();
+  var errEl = $("lErr");
+
+  if (!pn || mob.length !== 10 || !cVal) {
+    if (errEl) {
+      errEl.innerText = "Kripya Pass Number, 10-digit Phone Number aur Captcha Code bharein!";
+      errEl.style.display = "block";
+    }
+    return;
+  }
+  if (cVal !== cap) {
+    if (errEl) {
+      errEl.innerText = "Captcha Code match nahi hua, dobara try karein!";
+      errEl.style.display = "block";
+    }
+    makeCap();
+    if ($("lCap")) $("lCap").value = "";
+    return;
+  }
+
+  if (errEl) errEl.style.display = "none";
+  passData.passNo = pn;
+  savePassDataToStorage();
+  try { localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
+  showPassScreen();
+}
+
+function pickImg(ev, key, maxW, quality) {
+  var file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var im = new Image();
+    im.onload = function() {
+      var w = im.width || 160;
+      var h = im.height || 160;
+      if (w > maxW) {
+        h = Math.round(h * maxW / w);
+        w = maxW;
       }
-    }
+      var cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = h;
+      var ctx = cv.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(im, 0, 0, w, h);
+      imgDraft[key] = cv.toDataURL("image/jpeg", quality);
+    };
+    im.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 
-    window.addEventListener("load", () => {
-      document.getElementById("inputFromDate").value = data.fromDate;
-      document.getElementById("inputToDate").value = data.toDate;
-      if (data.photo && data.watermark && data.sign) {
-        document.getElementById("uploadSection").style.display = "none";
-        document.getElementById("loginSection").style.display = "block";
-      }
-    });
+function savePassData() {
+  var nm = ($("eName") ? $("eName").value : "").trim();
+  var fr = ($("eFrom") ? $("eFrom").value : "").trim();
+  var to = ($("eTo") ? $("eTo").value : "").trim();
 
-    function readCompress(e, key, maxW, q) {
-      const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = ev => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas");
-          let w = img.width, h = img.height;
-          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
-          c.width = w; c.height = h;
-          const ctx = c.getContext("2d");
-          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
-          data[key] = c.toDataURL("image/jpeg", q);
-        };
-        img.src = ev.target.result;
-      };
-      r.readAsDataURL(f);
-    }
+  if (nm) passData.name = nm;
+  if (fr) passData.fromDate = fr;
+  if (to) passData.toDate = to;
+  passData.photo = imgDraft.photo || "";
+  passData.watermark = imgDraft.watermark || "";
+  passData.sign = imgDraft.sign || "";
 
-    function saveAll() {
-      const f = document.getElementById("inputFromDate").value.trim();
-      const t = document.getElementById("inputToDate").value.trim();
-      if (!f || !t || !data.photo || !data.watermark || !data.sign) { document.getElementById("uploadError").style.display = "block"; return; }
-      document.getElementById("uploadError").style.display = "none";
-      data.fromDate = f; data.toDate = t;
-      try {
-        localStorage.setItem("chandanSavedPassImages", JSON.stringify(data));
-        document.getElementById("uploadSection").style.display = "none";
-        document.getElementById("loginSection").style.display = "block";
-      } catch (err) { alert("Storage full! Thodi chhoti photo chunein."); }
-    }
+  if (!savePassDataToStorage()) {
+    if ($("saveOk")) $("saveOk").style.display = "none";
+    if ($("saveErr")) $("saveErr").style.display = "block";
+    return;
+  }
+  try { localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
+  if ($("saveErr")) $("saveErr").style.display = "none";
+  if ($("saveOk")) $("saveOk").style.display = "block";
+  paintCard();
+  checkMode();
+}
 
-    let taps = 0;
-    function secretSettings() {
-      if (++taps >= 3) {
-        taps = 0;
-        document.getElementById("inputFromDate").value = data.fromDate;
-        document.getElementById("inputToDate").value = data.toDate;
-        if (data.photo && data.watermark && data.sign) {
-          document.getElementById("setupHeading").innerText = "Update Dates / Photos";
-          document.getElementById("photoKeepHint").style.display = "block";
-          document.getElementById("cancelEditBtn").style.display = "block";
-          ["req1","req2","req3"].forEach(id => document.getElementById(id).style.display = "none");
-        }
-        document.getElementById("loginSection").style.display = "none";
-        document.getElementById("passSection").style.display = "none";
-        document.getElementById("uploadSection").style.display = "block";
-      }
-      setTimeout(() => { taps = 0; }, 1500);
-    }
-
-    function cancelEdit() { document.getElementById("uploadSection").style.display = "none"; document.getElementById("loginSection").style.display = "block"; }
-
-    function genCap() {
-      const ch = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-      curCap = Array.from({length: 6}, () => ch[Math.floor(Math.random() * ch.length)]).join("");
-      document.getElementById("captchaText").innerText = curCap;
-    }
-    genCap();
-
-    function loginPass() {
-      const p = document.getElementById("loginPassNo").value.trim();
-      const m = document.getElementById("loginMobile").value.trim();
-      const c = document.getElementById("loginCaptcha").value.trim();
-      if (p !== "7502072642635" || m !== "7982186510" || c !== curCap) { document.getElementById("loginError").style.display = "block"; return; }
-      document.getElementById("loginError").style.display = "none";
-      document.getElementById("navHeaderText").innerText = "E-Bus Pass";
-      document.getElementById("displayFromDate").innerText = data.fromDate;
-      document.getElementById("displayToDate").innerText = data.toDate;
-      document.getElementById("cardPhoto").src = data.photo;
-      document.getElementById("cardSign").src = data.sign;
-      document.getElementById("watermarkBox").style.backgroundImage = `url('${data.watermark}')`;
-      document.getElementById("qrcode").innerHTML = "";
-      new QRCode(document.getElementById("qrcode"), { text: window.location.href, width: 82, height: 82 });
-      document.getElementById("loginSection").style.display = "none";
-      document.getElementById("passSection").style.display = "block";
-    }
-
-    function logoutPass() {
-      document.getElementById("navHeaderText").innerText = "Home";
-      document.getElementById("passSection").style.display = "none";
-      document.getElementById("loginSection").style.display = "block";
-      document.getElementById("loginCaptcha").value = "";
-      genCap();
-    }
-  </script>
+window.addEventListener("DOMContentLoaded", function() {
+  checkMode();
+  makeCap();
+  var alreadyUnlocked = false;
+  try { alreadyUnlocked = localStorage.getItem(UNLOCK_KEY) === "1"; } catch (e) {}
+  if (alreadyUnlocked) {
+    showPassScreen();
+  } else {
+    if ($("lPass")) $("lPass").value = passData.passNo || DEFAULT_PASS_NO;
+    if ($("lockSec")) $("lockSec").style.display = "block";
+    if ($("passSec")) $("passSec").style.display = "none";
+  }
+});
+</script>
 </body>
 </html>
